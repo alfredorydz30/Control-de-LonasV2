@@ -128,6 +128,7 @@
   .board-card{padding:10px}
   .board{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:6px}
   .tile{
+    position:relative;
     aspect-ratio:1/1;border:0;border-radius:9px;padding:0;
     display:grid;place-items:center;
     font-family:inherit;font-size:12.5px;font-weight:700;letter-spacing:-.2px;
@@ -141,6 +142,12 @@
   .tile:hover{filter:brightness(1.08);transform:translateY(-1px)}
   .tile:active{transform:none}
   .tile:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .tile-key{
+    position:absolute;top:3px;right:3px;width:14px;height:14px;border-radius:999px;
+    display:grid;place-items:center;background:rgba(10,17,24,.6);color:#fff;
+    box-shadow:0 0 0 1px rgba(255,255,255,.35);pointer-events:none;
+  }
+  .tile-key svg{width:9px;height:9px;display:block}
   .board-empty{padding:30px 12px;text-align:center;color:var(--muted);font-size:12.5px}
   .board-foot{
     display:flex;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;
@@ -179,6 +186,8 @@
   .badge.est-Desechada{background:rgba(148,156,168,.16);color:#C2C8D2}
   .badge.est-Perdida{background:rgba(240,112,104,.15);color:#F59A94}
   .badge.plain{background:var(--surface-3);color:#CFD6E2}
+  .badge.key-badge{display:inline-flex;align-items:center;gap:4px;background:rgba(76,187,134,.15);color:#7FD6A9}
+  .badge.key-badge svg{width:11px;height:11px}
   .modal-close{margin-left:auto;flex:none;width:34px;height:34px}
   .modal-close svg{width:16px;height:16px}
   .modal-body{padding:16px 20px 18px}
@@ -227,6 +236,19 @@
   }
   .field select option{background:var(--surface-2);color:var(--text)}
   .field .hint{font-size:10.5px;color:var(--dim);margin-top:1px}
+  .check-field{
+    display:flex;align-items:flex-start;gap:10px;padding:10px 12px;
+    border:1px solid var(--line-2);border-radius:10px;background:var(--surface-2);
+    cursor:pointer;transition:border-color .15s,background .15s;
+  }
+  .check-field input{
+    width:18px;height:18px;margin:1px 0 0;flex:none;cursor:pointer;
+    accent-color:var(--blue);
+  }
+  .check-field b{display:block;font-size:13px;font-weight:600;line-height:1.35}
+  .check-field small{display:block;font-size:11px;color:var(--dim);margin-top:2px;line-height:1.35}
+  .check-field:has(input:checked){border-color:rgba(123,162,245,.65);background:rgba(123,162,245,.1)}
+  .check-field:has(input:focus-visible){outline:2px solid var(--blue);outline-offset:2px}
   .btn:disabled{opacity:.6;cursor:progress}
   #deleteBtn{margin-left:auto}
   .form-error,.form-ok{margin:14px 0 0;font-size:12px;border-radius:9px;padding:8px 11px;line-height:1.4}
@@ -365,6 +387,7 @@
   <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9.5 7V4h5v3"/><path d="m6.5 7 1 13h9l1-13"/></symbol>
   <symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6 9.5 4.5 4.5 0 0 0 7 18Z"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="4"/><path d="m11 11 8.5 8.5"/><path d="m15.8 15.8 2.4-2.4"/><path d="m18.8 18.8 2.2-2.2"/></symbol>
 </svg>
 
 <div class="app">
@@ -544,6 +567,13 @@
           <input id="fPrecio" maxlength="60" placeholder="Ej. $2,300,000 o $11,000 / $2,980,000">
           <span class="hint">Usa / para renta y venta.</span>
         </div>
+        <label class="check-field full" for="fLlave">
+          <input type="checkbox" id="fLlave">
+          <span>
+            <b>Tiene llave</b>
+            <small>Marca esta casilla si la propiedad cuenta con llave.</small>
+          </span>
+        </label>
         <div class="field full">
           <label for="fLink">Link de ficha</label>
           <input id="fLink" type="url" maxlength="500" placeholder="https://ficha-propiedad.com/…" inputmode="url">
@@ -2871,14 +2901,19 @@ function tileTitle(l) {
   return `Lona ${l.id} · ${sizeLabel(l.tamano)} · ${typeLabel(l.tipo)} · ${l.estado}` +
     (l.calle ? ` · ${cleanStreet(l.calle)}` : '') +
     (l.colonia ? `, ${l.colonia}` : '') +
-    (p.text !== 'Sin precio' ? ` · ${p.text}` : '');
+    (p.text !== 'Sin precio' ? ` · ${p.text}` : '') +
+    (l.llave ? ' · Con llave' : '');
 }
 
 function renderBoard() {
   const rows = filteredRows();
   $('#board').innerHTML = rows.map((l) => `
     <button class="tile" type="button" data-id="${l.id}" data-estado="${esc(l.estado || '')}"
-      aria-label="${esc(tileTitle(l))}" title="${esc(tileTitle(l))}">${l.id}</button>`).join('');
+      aria-label="${esc(tileTitle(l))}" title="${esc(tileTitle(l))}">${
+        l.llave
+          ? '<span class="tile-key" aria-hidden="true"><svg><use href="#i-key"/></svg></span>'
+          : ''
+      }${l.id}</button>`).join('');
   $('#boardEmpty').hidden = rows.length > 0;
   $('#boardEmpty').textContent = LONAS.length
     ? 'Sin lonas que coincidan con la búsqueda.'
@@ -2919,7 +2954,10 @@ function openModal(id) {
   $('#modalBadges').innerHTML = `
     <span class="badge est-${esc(l.estado || '')}">${esc(l.estado || 'Sin estado')}</span>
     <span class="badge plain">${esc(sizeLabel(l.tamano))}</span>
-    <span class="badge plain">${esc(typeLabel(l.tipo))}</span>`;
+    <span class="badge plain">${esc(typeLabel(l.tipo))}</span>` +
+    (l.llave
+      ? '<span class="badge key-badge"><svg aria-hidden="true"><use href="#i-key"/></svg>Con llave</span>'
+      : '');
   $('#modalDetails').innerHTML = `
     <div class="full">
       <dt>Precio</dt>
@@ -2989,10 +3027,10 @@ function init() {
 
   $('#exportBtn').addEventListener('click', () => {
     const rows = filteredRows();
-    const headers = ['Lona', 'Tamaño', 'Tipo', 'Estado', 'Tipo de propiedad', 'Calle', 'Colonia', 'Precio', 'Link', 'Agente', 'Extras'];
+    const headers = ['Lona', 'Tamaño', 'Tipo', 'Estado', 'Tipo de propiedad', 'Calle', 'Colonia', 'Precio', 'Link', 'Agente', 'Extras', 'Llave'];
     const data = rows.map((l) => [
       l.id, sizeLabel(l.tamano), typeLabel(l.tipo), l.estado, l.tipoPropiedad,
-      cleanStreet(l.calle), l.colonia, priceInfo(l).text, l.link, l.agente, l.extras
+      cleanStreet(l.calle), l.colonia, priceInfo(l).text, l.link, l.agente, l.extras, l.llave ? 'Sí' : 'No'
     ]);
     const csv = [headers, ...data]
       .map((r) => r.map((v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(','))
@@ -3187,6 +3225,7 @@ function openEditor(id) {
   $('#fPrecio').value = price === 'Sin precio' ? '' : price;
   $('#fLink').value = isNew ? '' : (lona.link || '');
   $('#fExtras').value = isNew ? '' : (lona.extras || '');
+  $('#fLlave').checked = isNew ? false : !!lona.llave;
   ['fPrecio', 'fLink', 'fExtras'].forEach((f) => $('#' + f).removeAttribute('aria-invalid'));
   setDialogState($('#modal'), false);
   setDialogState($('#editModal'), true);
@@ -3281,7 +3320,8 @@ async function submitEditor(e) {
     precio: price.precio,
     link,
     agente: $('#fAgente').value.trim(),
-    extras
+    extras,
+    llave: $('#fLlave').checked
   };
 
   if (CLOUD.on) {
